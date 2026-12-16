@@ -23258,8 +23258,16 @@ html,body{height:100%;font-family:var(--font);background:#F9F9F8;color:var(--ink
       <div class="item-wrap">
         <div class="item-hd req"><span class="item-nm">Merchant of Record</span><span class="item-badge badge-req">Required</span></div>
         <div class="item-body">
-          <label class="radio-opt" id="morOpt0" onclick="selMOR(0)"><input type="radio" name="mor"><div><div class="ro-lbl">Noodle is Merchant of Record</div><div class="ro-price">$40,000 / year</div></div></label>
+          <label class="radio-opt" id="morOpt0" onclick="selMOR(0)"><input type="radio" name="mor"><div><div class="ro-lbl">Noodle is Merchant of Record</div><div class="ro-price">Custom annual fee</div></div></label>
           <label class="radio-opt" id="morOpt1" onclick="selMOR(1)"><input type="radio" name="mor"><div><div class="ro-lbl">Client is Merchant of Record</div><div class="ro-price">No fee</div></div></label>
+          <div id="morFeeWrap" class="f" style="display:none;margin-top:10px">
+            <label for="morFee">Agreed Annual Merchant of Record Fee</label>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:13px;color:#444">$</span>
+              <input id="morFee" type="number" min="1" step="1" placeholder="Enter agreed fee" oninput="rp()" style="width:160px" disabled>
+            </div>
+            <div style="font-size:11px;color:#888;margin-top:4px">Enter the mutually agreed annual fee; there is no preset rate.</div>
+          </div>
           <div id="morWarn" style="display:block;font-size:11px;color:#C0392B;margin-top:8px;padding:6px 8px;background:#FCEBEB;border-radius:5px;">⚠ Please select a Merchant of Record option before exporting.</div>
         </div>
       </div>
@@ -23418,7 +23426,18 @@ function getAddlSelected(){
 }
 
 function selLMS(i){lmsOption=i;document.getElementById('lmsOpt0').classList.toggle('sel',i===0);document.getElementById('lmsOpt1').classList.toggle('sel',i===1);rp();}
-function selMOR(i){morOption=i;document.getElementById('morOpt0').classList.toggle('sel',i===0);document.getElementById('morOpt1').classList.toggle('sel',i===1);rp();}
+function selMOR(i){
+  morOption=i;
+  document.getElementById('morOpt0').classList.toggle('sel',i===0);
+  document.getElementById('morOpt1').classList.toggle('sel',i===1);
+  document.getElementById('morFeeWrap').style.display=i===0?'block':'none';
+  document.getElementById('morFee').disabled=i!==0;
+  rp();
+}
+const MOR_CLIENT_TEXT = 'The Client will serve as the merchant of record for all credit card transactions related to the Services provided under this Agreement. In this capacity, the Client will be responsible for payment processing, tax compliance, and all associated administrative obligations, including the collection and remittance of applicable sales taxes. Should the Client wish for Noodle to assume merchant of record responsibilities during the Term, the Parties will mutually agree upon the scope, terms, and associated fees prior to any such transition.';
+const MOR_NOODLE_TEXT = 'Noodle will serve as the merchant of record for all credit card transactions related to the Services provided under this Agreement. In this capacity, Noodle will assume responsibility for payment processing, tax compliance, and associated administrative obligations, including the collection and remittance of applicable sales taxes. The Client agrees to pay the mutually agreed annual Merchant of Record fee set forth in the fee schedule of this SOW.';
+function getMorText(option){return option===0?MOR_NOODLE_TEXT:option===1?MOR_CLIENT_TEXT:'';}
+function validMorFee(fee){return Number.isSafeInteger(fee)&&fee>0;}
 function togglePartnerType(){document.getElementById('gtbRow').style.display=document.getElementById('ptype').value==='existing'?'block':'none';rp();}
 
 function fmtD(ds){if(!ds)return null;return new Date(ds+'T00:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});}
@@ -23439,6 +23458,7 @@ function getSowData(){
   const fy27Calc=calcFY27Fee(fy27Volume);
   const startCalYear=sd?new Date(sd+'T00:00:00').getFullYear():new Date().getFullYear();
 
+  const morFee=morOption===0?Number(document.getElementById('morFee').value):0;
   const nlpServices=[];
   if(pricingModel==='fy27'){
     nlpServices.push({name:'Noodle Learning Platform Annual License Fee',code:'TECH-ANN-NLP-LIC',type:'Annual',fee:fy27Calc.fee,note:'Based on '+fy27Volume.toLocaleString()+' Projected Active Learners'+(fy27Calc.negotiated?' (50,000+ — pricing to be negotiated)':'')});
@@ -23448,8 +23468,8 @@ function getSowData(){
   nlpServices.push({name:'Noodle Learning Platform Discovery & Implementation',code:'TECH-LCH-NLP-DISC',type:'One-Time',fee:20000,note:'4–6 week technical discovery and platform setup'});
   if(lmsOption===0)nlpServices.push({name:'LMS Integration — Existing LMS Connector',code:'TECH-LCH-NLP-LMSINT',type:'One-Time',fee:30000,note:'Integration with your existing LMS'});
   else nlpServices.push({name:'Noodle LMS (Moodle) — Hosted & Managed',code:'TECH-ANN-NLP-MOODLE',type:'Annual',fee:10000,note:'Noodle-hosted and managed Moodle LMS'});
-  if(morOption===0)
-    nlpServices.push({name:'Merchant of Record Services',code:'TECH-ANN-NLP-MOR',type:'Annual',fee:40000,note:'Noodle acts as Merchant of Record'});
+  if(morOption===0&&validMorFee(morFee))
+    nlpServices.push({name:'Merchant of Record Services',code:'TECH-ANN-NLP-MOR',type:'Annual',fee:morFee,note:'Noodle acts as Merchant of Record at the mutually agreed annual fee'});
 
 
   const addlServices=getAddlSelected();
@@ -23478,7 +23498,7 @@ function getSowData(){
     const allRows=invoices.flatMap(inv=>inv.rows);
     billingSchedule.push({year:y,invoices,rows:allRows,firstDate:invoices[0]?.date||'[Date]'});
   }
-  return{client,startStr,endStr,termMonths,termYears,partnerType,gtbDate,tier,nlpServices,addlServices,allServices,billingSchedule,inflationPct,hasAddl:addlServices.length>0,lmsOption,morOption,pricingModel,fy27Volume,fy27Calc};
+  return{client,startStr,endStr,termMonths,termYears,partnerType,gtbDate,tier,nlpServices,addlServices,allServices,billingSchedule,inflationPct,hasAddl:addlServices.length>0,lmsOption,morOption,morFee,pricingModel,fy27Volume,fy27Calc};
 }
 
 function rp(){
@@ -23489,8 +23509,11 @@ function rp(){
   document.getElementById('msub').textContent=d.client+' · '+licSummary+(d.hasAddl?' + '+d.addlServices.length+' additional service'+(d.addlServices.length>1?'s':''):'');
   const negWarn=document.getElementById('fy27NegWarn');
   if(negWarn)negWarn.style.display=(d.pricingModel==='fy27'&&d.fy27Calc.negotiated)?'block':'none';
-  document.getElementById('expBtn').disabled=(d.morOption===-1)||(d.pricingModel==='fy27'&&d.fy27Calc.negotiated);
-  document.getElementById('morWarn').style.display=d.morOption===-1?'block':'none';
+  const morWarning=d.morOption===-1?'⚠ Please select a Merchant of Record option before exporting.':d.morOption===0&&!validMorFee(d.morFee)?'⚠ Enter the mutually agreed annual Merchant of Record fee in whole dollars before exporting.':'';
+  document.getElementById('expBtn').disabled=Boolean(morWarning)||(d.pricingModel==='fy27'&&d.fy27Calc.negotiated);
+  const morWarn=document.getElementById('morWarn');
+  morWarn.textContent=morWarning;
+  morWarn.style.display=morWarning?'block':'none';
 
   // Build a simple services list for preview
   let svcsHtml='<table class="bt" style="margin-bottom:10px"><tr><th>Service</th><th style=\"width:120px\">Type</th><th style=\"width:130px\">Fee</th></tr>';
@@ -23500,6 +23523,7 @@ function rp(){
   });
   svcsHtml+='</table>';
   svcsHtml+=`<div class="para"><strong>Included CMS Template:</strong> ${INCLUDED_CMS_TEMPLATE_TEXT}</div>`;
+  if(d.morOption!==-1)svcsHtml+=`<div class="para"><strong>Merchant of Record:</strong> ${getMorText(d.morOption)}</div>`;
   svcsHtml+=`<div class="para"><strong>Additional Technology:</strong> ${ADDITIONAL_TECHNOLOGY_TEXT}</div>`;
 
   let addlHtml='';
@@ -23575,8 +23599,10 @@ function rp(){
 function toast(msg,cls){const t=document.getElementById('toast');t.textContent=msg;t.className='toast show '+(cls||'');setTimeout(()=>t.className='toast',3000);}
 
 function exportDoc(){
+  const initial=getSowData();
+  if(initial.morOption===-1||(initial.morOption===0&&!validMorFee(initial.morFee))){rp();return;}
   const btn=document.getElementById('expBtn');btn.disabled=true;
-  setTimeout(()=>{try{const d=getSowData();buildDocx(d,btn,blob=>{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='NLP_SOW_'+(d.client||'Noodle').replace(/[^a-zA-Z0-9]/g,'_')+'.docx';a.click();URL.revokeObjectURL(url);toast('Word doc downloaded!','ok');btn.disabled=false;});}catch(e){console.error(e);toast('Error: '+e.message,'er');btn.disabled=false;}},50);
+  setTimeout(()=>{try{const d=initial;buildDocx(d,btn,blob=>{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='NLP_SOW_'+(d.client||'Noodle').replace(/[^a-zA-Z0-9]/g,'_')+'.docx';a.click();URL.revokeObjectURL(url);toast('Word doc downloaded!','ok');btn.disabled=false;});}catch(e){console.error(e);toast('Error: '+e.message,'er');btn.disabled=false;}},50);
 }
 
 function buildDocx(SOW,btn,onDone){
@@ -23678,9 +23704,7 @@ function buildDocx(SOW,btn,onDone){
     : 'The implementation services outlined in this SOW include the integration and connection of the Product with a Noodle-hosted instance of Moodle ("Noodle Moodle"). Noodle will provision and maintain this Noodle Moodle instance for Client, and Client acknowledges that the associated licensing and hosting fees will be invoiced by Noodle. Any additional integrations beyond the LMS, whether with third-party systems, tools, or platforms, will require a separate assessment. Such additional integrations will be subject to approval and will incur an additional fee, which will be outlined in a separate agreement or amendment.';
   ch.push(P([T('Implementation: ',{size:20,bold:true,italic:true}),T(implText,{size:20})],{after:80}));
   ch.push(P([T('Discovery: ',{size:20,bold:true,italic:true}),T('The Technical Discovery period is a 4-6 week phase designed to ensure that Noodle\'s technology solutions are tailored to meet your specific needs. During this phase, Noodle will collaborate with the Client to define and align on objectives, system requirements, IT needs, and desired integrations. This process ensures a comprehensive understanding and scoping of the technology to support the Client\'s goals effectively.',{size:20})],{after:80}));
-  const morText = SOW.morOption===0
-    ? 'Noodle will serve as the merchant of record for all credit card transactions related to the Services provided under this Agreement. In this capacity, Noodle will assume responsibility for payment processing, tax compliance, and associated administrative obligations, including the collection and remittance of applicable sales taxes. The Client acknowledges and agrees to an annual Merchant of Record fee of $40,000 to cover these services and related costs.'
-    : 'The Client will serve as the merchant of record for all credit card transactions related to the Services provided under this Agreement. In this capacity, the Client will be responsible for payment processing, tax compliance, and all associated administrative obligations, including the collection and remittance of applicable sales taxes. Noodle will not assume any merchant of record responsibilities under this Agreement. If the Client does not serve as the merchant of record at any time during the Term, Noodle will assume this responsibility and the annual Merchant of Record fee of $40,000 will apply.';
+  const morText=getMorText(SOW.morOption);
   ch.push(P([T('Merchant of Record: ',{size:20,bold:true,italic:true}),T(morText,{size:20})],{after:80}));
   ch.push(P([T('Additional Technology: ',{size:20,bold:true,italic:true}),T(ADDITIONAL_TECHNOLOGY_TEXT,{size:20})],{after:80}));
   ch.push(P([T('2.2 Provision Generally. ',{size:20,bold:true,italic:true}),T('During the SOW Term or any Renewal Term (as defined in Section '+sn.term+'), Noodle will provide Client with access to and use of the Product through Noodle\'s cloud-hosted software-as-a-service application. Noodle will provide Client with access to the documentation for the Product. Client may upload information into the Product (the "Client Data"), which may include, without limitation, personally identifiable information ("PII") regarding Users of Client, which may be subject to the Family Education Rights and Privacy Act (FERPA) and other data privacy laws. The Product will generate results based on analysis of Client Data (the "Results"), which Client can access within the Product.',{size:20})],{after:80}));
